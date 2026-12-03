@@ -177,6 +177,12 @@ Now in Safari tap **Share → Send to VidStash**.
 
 ---
 
+## VidStash on your PC (Windows)
+
+To keep shows on your computer, download **VidStash-Setup.exe** from the same Releases page and run it (Windows warns that it isn't signed: **More info → Run anyway**). It works like the phone app: **Discover** → open a show → tick episodes or **Download all**. Videos go into **Videos\VidStash**, one folder per show, as ordinary MP4 files you can play with anything or copy elsewhere. Change the folder in Settings.
+
+---
+
 ## Keeping it working
 
 - **Every 7 days** apps installed with a free Apple account expire. To keep VidStash working: connect **LocalDevVPN**, be on **Wi-Fi**, open **SideStore → My Apps** and tap the **days** button next to VidStash (and SideStore). Doing this every few days is easiest.

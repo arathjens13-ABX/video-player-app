@@ -1,0 +1,46 @@
+{
+  "name": "vidstash-desktop",
+  "productName": "VidStash",
+  "version": "1.0.0",
+  "description": "VidStash for Windows: download donghua episodes and watch them offline.",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "start": "node build.mjs && electron .",
+    "dist": "node build.mjs && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.1",
+    "esbuild": "0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "build": {
+    "appId": "app.vidstash.desktop",
+    "productName": "VidStash",
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "VidStash-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "VidStash-Portable.exe"
+    }
+  }
+}

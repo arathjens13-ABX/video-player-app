@@ -28,6 +28,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm test
+      # The Windows app: typecheck and bundle (its installer is built on Windows below).
+      - run: npm ci && npm run typecheck && npm run build
+        working-directory: desktop
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
   android:
     needs: check
@@ -98,10 +103,37 @@ jobs:
           name: VidStash-ios
           path: VidStash.ipa
 
+  windows:
+    needs: check
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      # Only the shared download code's libraries are needed from the phone app's packages.
+      - run: npm ci --ignore-scripts
+      - run: npm ci
+        working-directory: desktop
+      # Unsigned: Windows shows "Windows protected your PC" the first time (More info → Run anyway).
+      - run: npm run dist
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VidStash-windows
+          path: |
+            desktop/release/VidStash-Setup.exe
+            desktop/release/VidStash-Portable.exe
+
   # Every push to main refreshes a "latest" release so the newest builds have a stable download link.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [android, ios]
+    needs: [android, ios, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -115,8 +147,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete latest --cleanup-tag --yes || true
-          gh release create latest VidStash.apk VidStash.ipa \
+          gh release create latest VidStash.apk VidStash.ipa VidStash-Setup.exe VidStash-Portable.exe \
             --target "${{ github.sha }}" \
             --prerelease \
             --title "Latest build" \
-            --notes "Built from ${{ github.sha }}. Install VidStash.ipa with SideStore (iPhone) or VidStash.apk directly (Android)."
+            --notes "Built from ${{ github.sha }}. Install VidStash.ipa with SideStore (iPhone) or VidStash.apk directly (Android). On Windows, run VidStash-Setup.exe (or VidStash-Portable.exe, no install)."

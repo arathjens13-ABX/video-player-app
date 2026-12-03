@@ -40,3 +40,9 @@ yarn-error.*
 /ios
 /android
 scripts/hermes/fixtures.gen.js
+
+# Desktop app build output
+desktop/node_modules/
+desktop/dist/
+desktop/build/
+desktop/release/
