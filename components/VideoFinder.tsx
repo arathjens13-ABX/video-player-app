@@ -90,7 +90,7 @@ export function VideoFinder() {
       const found = session.pick(probeStatus, now);
       if (found) {
         logInfo('batch', `found ${shortUrl(found.candidate.url)} on ${session.serverUsed ?? 'page default'}`);
-        return finish(found);
+        return finish({ ...found, server: session.serverUsed });
       }
       const next = session.moveOn(probeStatus, now);
       if (next === 'none') return finish(new Error(session.failure()));

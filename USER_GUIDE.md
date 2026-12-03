@@ -115,6 +115,16 @@ On a show's page in Discover, tap **+ Follow**.
 - Following doesn't download episodes that are already out: use **Download several…** for those.
 - Followed shows are listed at the top of Discover; **Check now** checks right away.
 
+## Autopilot
+
+Settings → **Autopilot** keeps your followed shows ready without you managing them:
+
+- **Keep ready in followed shows** (2 ahead to start): after you finish an episode of a followed show, the next ones after it download by themselves, so there's always something to watch offline. It starts once you've watched one episode of the show.
+- **Delete watched episodes** (off to start): deletes episodes some days after you've watched them.
+- **Storage limit** (off to start): when VidStash's videos go over it, the episodes you watched longest ago are deleted first.
+- Only **watched** episodes are ever deleted, never one you played in the last hour. VidStash remembers what you watched, so if you download a deleted one again it comes back already marked.
+- It also remembers which server worked for each show and tries that first next time, and when a download fails because its link expired, it finds the video again on its own (once; if that fails too, tap **Find again**).
+
 ## Downloading several episodes at once
 
 1. In the **Browser**, open a show's episode list (the season page), or any episode page that lists the other episodes.

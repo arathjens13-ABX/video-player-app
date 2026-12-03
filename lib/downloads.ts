@@ -13,6 +13,7 @@ import {
 } from './db';
 import { fetchBytes, fetchText, FilePartStore, FileSink, partsDir, partsRoot } from './fs-io';
 import { formatBytes } from './format';
+import { isExpiredLink } from './autopilot-logic';
 import { applyHistory } from './history';
 import { requestHeaders } from './http';
 import { assemble, downloadParts, loadSubtitles, partsSize, planFingerprint, planStream, type StreamPlan } from './hls-download';
@@ -155,16 +156,29 @@ function finishJob(id: number, job: Job) {
   pump();
 }
 
+let expiredLinkHandler: ((episode: Episode) => boolean) | null = null;
+
+/** Lets the season-download queue find a video again when its link expired (lib/batch.ts). */
+export function setExpiredLinkHandler(handler: (episode: Episode) => boolean) {
+  expiredLinkHandler = handler;
+}
+
 function failed(job: Job, id: number, err: unknown, patch: Partial<Episode> = {}) {
   if (!job.isCurrent()) return;
   logError('download', `#${id} failed:`, err);
+  const message = err instanceof Error ? err.message : String(err);
+  const episode = getEpisode(id);
+  if (episode?.pageUrl && isExpiredLink(message) && expiredLinkHandler?.(episode)) {
+    updateEpisode(id, { status: 'error', error: `${message}. The link expired; finding the video again on its page…`, ...patch });
+    return;
+  }
   updateEpisode(id, { status: 'error', error: explainError(err), ...patch });
 }
 
 /** Turns low-level failures into something actionable. */
 export function explainError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
-  if (/\b(401|403|404|410)\b/.test(message)) {
+  if (isExpiredLink(message)) {
     return `${message}. The link has probably expired (they only last a few hours on many sites). Use Find again.`;
   }
   if (/network|offline|internet|timed out|timeout/i.test(message)) {

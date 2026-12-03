@@ -13,8 +13,9 @@ import { Paths } from 'expo-file-system';
 import Storage from 'expo-sqlite/kv-store';
 import { AppState } from 'react-native';
 
-import { db, listEpisodes, notify, subscribe } from './db';
-import { enqueue } from './downloads';
+import { learnedServer, learnServer } from './autopilot';
+import { db, getEpisode, listEpisodes, notify, subscribe, type Episode } from './db';
+import { enqueue, relink, setExpiredLinkHandler } from './downloads';
 import { formatBytes } from './format';
 import { logInfo, logWarn, shortUrl } from './log';
 import { findMediafire } from './mediafire-fallback';
@@ -31,12 +32,19 @@ export type BatchItem = {
   /** Label of the server to switch to ("Hardsub English Dailymotion AX"); null = the page's default player. */
   server: string | null;
   maxHeight: number;
+  /** Set when this finds a new link for a download whose link expired (that episode's id). */
+  relinkId: number | null;
   status: BatchStatus;
   error: string | null;
   createdAt: number;
 };
 
-export type Found = { candidate: Candidate; result: Extract<ProbeResult, { status: 'ok' }> };
+export type Found = {
+  candidate: Candidate;
+  result: Extract<ProbeResult, { status: 'ok' }>;
+  /** The server label it was found on, when known. */
+  server?: string | null;
+};
 export type Resolver = (pageUrl: string, server: string | null, signal: AbortSignal) => Promise<Found>;
 
 const PAUSED_KEY = 'batch.paused';
@@ -65,17 +73,18 @@ function remove(id: number) {
   notify();
 }
 
-export function addBatch(items: Pick<BatchItem, 'show' | 'title' | 'pageUrl' | 'server' | 'maxHeight'>[]) {
+export function addBatch(items: (Pick<BatchItem, 'show' | 'title' | 'pageUrl' | 'server' | 'maxHeight'> & { relinkId?: number })[]) {
   const now = Date.now();
   db.withTransactionSync(() => {
     for (const it of items) {
       db.runSync(
-        'INSERT INTO batch_items (show, title, pageUrl, server, maxHeight, status, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO batch_items (show, title, pageUrl, server, maxHeight, relinkId, status, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         it.show,
         it.title,
         it.pageUrl,
         it.server,
         it.maxHeight,
+        it.relinkId ?? null,
         'waiting',
         now
       );
@@ -201,15 +210,23 @@ async function tick() {
   }
 
   const item = waiting[0];
+  if (item.relinkId !== null && !getEpisode(item.relinkId)) {
+    // The download it was finding a new link for was deleted meanwhile.
+    remove(item.id);
+    return;
+  }
+  // A show's downloads try the server that worked for it last time first, then every other one.
+  const server = item.server ?? learnedServer(item.show);
   running = true;
   const controller = new AbortController();
   current = controller;
   update(item.id, { status: 'finding' });
-  logInfo('batch', `#b${item.id} finding ${item.show} ${item.title} on ${item.server ?? 'page default'}: ${shortUrl(item.pageUrl)}`);
+  logInfo('batch', `#b${item.id} finding ${item.show} ${item.title} on ${server ?? 'best server'}: ${shortUrl(item.pageUrl)}`);
   try {
     let found: Found;
     try {
-      found = await resolver(item.pageUrl, item.server, controller.signal);
+      found = await resolver(item.pageUrl, server, controller.signal);
+      learnServer(item.show, found.server);
     } catch (e) {
       if (controller.signal.aborted) throw e;
       const file = await findMediafire(item.pageUrl).catch(() => null);
@@ -228,6 +245,10 @@ async function tick() {
       return;
     }
     remove(item.id);
+    if (item.relinkId !== null) {
+      relink(item.relinkId, { url: found.candidate.url, kind: found.candidate.kind === 'hls' ? 'hls' : 'mp4', referer: found.candidate.frame });
+      return;
+    }
     enqueue({
       url: found.candidate.url,
       kind: found.candidate.kind === 'hls' ? 'hls' : 'mp4',
@@ -253,12 +274,33 @@ async function tick() {
   }
 }
 
+const REFIND_PREFIX = 'refind.';
+/** One automatic Find again per episode in this long; after that it's left to you (no loops on a dead page). */
+const REFIND_EVERY_MS = 6 * 60 * 60_000;
+
+/** Queues finding a new link for a download whose link expired. False when one was tried recently. */
+function findAgain(e: Episode): boolean {
+  if (!e.pageUrl) return false;
+  try {
+    const last = Number(Storage.getItemSync(REFIND_PREFIX + e.id) ?? 0);
+    if (Date.now() - last < REFIND_EVERY_MS) return false;
+    Storage.setItemSync(REFIND_PREFIX + e.id, String(Date.now()));
+  } catch {
+    return false;
+  }
+  if (listBatch().some((b) => b.relinkId === e.id)) return true;
+  logInfo('batch', `#${e.id} link expired; finding ${e.show} ${e.title} again`);
+  addBatch([{ show: e.show, title: e.title, pageUrl: e.pageUrl, server: null, maxHeight: e.maxHeight ?? 720, relinkId: e.id }]);
+  return true;
+}
+
 let initialized = false;
 
 export function initBatch() {
   if (initialized) return;
   initialized = true;
   db.runSync("UPDATE batch_items SET status = 'waiting' WHERE status = 'finding'");
+  setExpiredLinkHandler(findAgain);
   subscribe(() => {
     // Change notifications arrive mid-update; look again once the current one has finished.
     setTimeout(tick, 0);

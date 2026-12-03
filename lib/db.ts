@@ -104,6 +104,8 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX watch_history_page ON watch_history (pageUrl);
   CREATE INDEX watch_history_show ON watch_history (showKey);`,
+  // A queued "find again" for a download whose link expired: the episode to point at the new link.
+  `ALTER TABLE batch_items ADD COLUMN relinkId INTEGER;`,
 ];
 
 export const db = SQLite.openDatabaseSync('vidstash.db');

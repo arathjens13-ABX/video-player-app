@@ -75,8 +75,26 @@ function seed() {
   }
 }
 
+const watchListeners = new Set<(e: Episode) => void>();
+
+/** Called after an episode's watched state or position is recorded (often: positions update while playing). */
+export function onWatchRecorded(listener: (e: Episode) => void) {
+  watchListeners.add(listener);
+  return () => {
+    watchListeners.delete(listener);
+  };
+}
+
 setWatchChangeHandler((id) => {
   const e = getEpisode(id);
-  if (e) recordWatch(e);
+  if (!e) return;
+  recordWatch(e);
+  watchListeners.forEach((l) => {
+    try {
+      l(e);
+    } catch {
+      // A listener's problem isn't the history's.
+    }
+  });
 });
 seed();

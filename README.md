@@ -22,6 +22,8 @@ Download videos to your phone and watch them offline. It runs on iPhone and Andr
 - **Backup and restore** (Settings → Backup): watch history, follows, posters, settings and the list of downloaded episodes as a JSON file, saved through the share sheet. Restore only adds; it can queue the missing episodes again. Watch history lives in its own table, so it survives deleting episodes.
 - **SideStore expiry reminders**: reads the expiry from the app's embedded provisioning profile; notifications 24 h and 3 h before, and a Library banner in the last two days.
 
+- **Autopilot** (Settings → Autopilot): keeps the next N episodes after the last one watched downloaded for followed shows; deletes watched episodes after X days or to stay under a storage limit (only watched ones, oldest first); remembers the server that worked per show; finds a video again automatically (once per 6 h) when its link expires.
+
 ### How the main animexin mirrors behave
 
 Tested from a cloud server with Chromium, not yet on a phone:

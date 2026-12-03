@@ -8,6 +8,7 @@ import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { VideoFinder } from '@/components/VideoFinder';
+import { initAutopilot } from '@/lib/autopilot';
 import { initBatch } from '@/lib/batch';
 import { installCrashLogging } from '@/lib/crash';
 import { initDownloads } from '@/lib/downloads';
@@ -34,6 +35,7 @@ export default function RootLayout() {
   useEffect(() => {
     initDownloads();
     initBatch();
+    initAutopilot();
     initFollowChecks();
     scheduleExpiryReminders().catch(() => {});
   }, []);

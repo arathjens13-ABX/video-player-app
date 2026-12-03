@@ -10,12 +10,15 @@ import { loadSeries } from './catalog/client';
 import type { Series } from './catalog/parse';
 import { siteForUrl } from './catalog/sites';
 import { setShowCover } from './covers';
-import { db, listEpisodes, notify } from './db';
+import { lastWatched, libraryBytes, storageLimitBytes } from './autopilot';
+import { episodesAhead, overLimit } from './autopilot-logic';
+import { db, listEpisodes, notify, type Episode } from './db';
 import { logInfo, logWarn, shortUrl } from './log';
 import { freshEpisodes, type FollowCheck } from './follow-logic';
 import { seasonEpisodes } from './season';
 import { preferredServer } from './season-draft';
-import { getStreamQuality } from './settings';
+import { showKey } from './library';
+import { getAutopilot, getStreamQuality } from './settings';
 import { URL } from './url';
 
 export type Follow = {
@@ -109,6 +112,45 @@ export function notYetDownloaded<T extends { url: string }>(episodes: T[]): T[] 
   return episodes.filter((e) => !have.has(e.url));
 }
 
+/**
+ * Autopilot: keeps the next few episodes after the last one watched downloaded
+ * (Settings → Autopilot). Only for followed shows with automatic downloads on,
+ * and not while the Library is over its storage limit. Returns how many it queued.
+ */
+export function keepAhead(f: Follow, series: Series): number {
+  const ahead = getAutopilot('keepAhead');
+  if (!ahead || !f.autoDownload) return 0;
+  const wanted = episodesAhead(seasonEpisodes(series.episodes), lastWatched(f.show), ahead);
+  // Unlike new episodes, these are looked at on every check: one already in the Library in any state (even failed) is left to you.
+  const inLibrary = new Set(listEpisodes().map((e) => e.pageUrl));
+  const toGet = notYetDownloaded(wanted).filter((e) => !inLibrary.has(e.url));
+  if (!toGet.length) return 0;
+  if (overLimit(libraryBytes(), storageLimitBytes())) {
+    logInfo('autopilot', `${f.title}: not downloading ahead, the Library is at its storage limit`);
+    return 0;
+  }
+  addBatch(toGet.map((e) => ({ show: f.show, title: e.name, pageUrl: e.url, server: f.server, maxHeight: f.maxHeight })));
+  logInfo('autopilot', `${f.title}: keeping ${ahead} ahead, queued ${toGet.map((e) => e.name).join(', ')}`);
+  return toGet.length;
+}
+
+const toppedUp = new Set<number>();
+
+/** An episode was just marked watched: if its show is followed, get the next ones ready. */
+export async function topUpAfterWatch(e: Pick<Episode, 'id' | 'show' | 'watched'>) {
+  if (!e.watched || toppedUp.has(e.id) || !getAutopilot('keepAhead')) return;
+  toppedUp.add(e.id);
+  const key = showKey(e.show);
+  for (const f of listFollows()) {
+    if (showKey(f.show) !== key || !f.autoDownload) continue;
+    try {
+      keepAhead(f, await loadSeries(f.url));
+    } catch (err) {
+      logWarn('autopilot', `${f.title}: couldn’t load the show page:`, err instanceof Error ? err.message : String(err));
+    }
+  }
+}
+
 export type CheckResult = FollowCheck<Follow>;
 
 /** Checks followed shows for new episodes and queues them. Returns what was new, per show. */
@@ -127,6 +169,7 @@ export async function checkFollows({ force = false } = {}): Promise<CheckResult[
           queued = toGet.length;
         }
       }
+      keepAhead(f, series);
       db.runSync(
         'UPDATE follows SET seen = ?, checkedAt = ?, lastError = NULL, lastNewAt = COALESCE(?, lastNewAt), cover = COALESCE(?, cover) WHERE id = ?',
         JSON.stringify(allSeen),

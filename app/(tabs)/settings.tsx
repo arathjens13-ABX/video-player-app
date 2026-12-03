@@ -7,6 +7,8 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch } from 'react-n
 
 import { Text, View } from '@/components/Themed';
 import { useColors } from '@/components/useColors';
+import { lastClean } from '@/lib/autopilot';
+import { CLEAN_AFTER_DAYS_OPTIONS, KEEP_AHEAD_OPTIONS, STORAGE_LIMIT_GB_OPTIONS } from '@/lib/autopilot-logic';
 import { applyRestore, pickBackup, shareBackup } from '@/lib/backup';
 import { cleanUpFiles, temporaryFilesSize, videoFile } from '@/lib/downloads';
 import { currentExpiry } from '@/lib/expiry';
@@ -15,7 +17,16 @@ import { formatBytes } from '@/lib/format';
 import { useEpisodes } from '@/lib/hooks';
 import { clearLog, getLogEntries } from '@/lib/log';
 import { BUILD, buildReport } from '@/lib/report';
-import { QUALITY_OPTIONS, setStartLandscape, setStreamQuality, useStartLandscape, useStreamQuality } from '@/lib/settings';
+import {
+  QUALITY_OPTIONS,
+  setAutopilot,
+  setStartLandscape,
+  setStreamQuality,
+  useAutopilot,
+  useStartLandscape,
+  useStreamQuality,
+  type AutopilotSetting,
+} from '@/lib/settings';
 
 export default function SettingsScreen() {
   const colors = useColors();
@@ -48,6 +59,8 @@ export default function SettingsScreen() {
   }, [episodes]);
 
   const [expiry] = useState(() => currentExpiry());
+  const last = lastClean();
+  const cleaned = last ? `${last.count} episode${last.count === 1 ? '' : 's'}, ${formatBytes(last.bytes)}, ${new Date(last.at).toLocaleDateString()}` : null;
   const expiresText = expiry.kind === 'expired' ? 'now' : expiry.kind === 'ok' || expiry.kind === 'soon' ? timeLeft(expiry.msLeft) : null;
 
   async function backUp() {
@@ -148,6 +161,37 @@ export default function SettingsScreen() {
         Applies to stream downloads you add from now on. MP4 files come in whatever quality the site offers.
       </Text>
 
+      <Text style={styles.heading}>Autopilot</Text>
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <Choice
+          label="Keep ready in followed shows"
+          hint="Episodes after the last one you watched"
+          setting="keepAhead"
+          options={KEEP_AHEAD_OPTIONS}
+          format={(n) => (n ? `${n} ahead` : 'Off')}
+        />
+        <Choice
+          label="Delete watched episodes"
+          hint="After you’ve watched them"
+          setting="cleanAfterDays"
+          options={CLEAN_AFTER_DAYS_OPTIONS}
+          format={(n) => (n ? `${n} day${n === 1 ? '' : 's'}` : 'Never')}
+        />
+        <Choice
+          label="Storage limit"
+          hint={`Videos use ${formatBytes(used)} now`}
+          setting="storageLimitGB"
+          options={STORAGE_LIMIT_GB_OPTIONS}
+          format={(n) => (n ? `${n} GB` : 'None')}
+          last
+        />
+      </View>
+      <Text style={[styles.hint, { color: colors.muted }]}>
+        Only watched episodes are ever deleted, and never one played in the last hour. Over the limit, the ones watched longest ago
+        go first; if everything left is unwatched, nothing is deleted and no more are downloaded ahead. What you’ve watched is
+        remembered, so a deleted episode downloads again already marked.{cleaned ? ` Last cleaned: ${cleaned}.` : ''}
+      </Text>
+
       <Text style={styles.heading}>Player</Text>
       <View style={[styles.card, { backgroundColor: colors.card }]}>
         <View style={styles.row} lightColor="transparent" darkColor="transparent">
@@ -244,7 +288,55 @@ function Row({ label, value, last }: { label: string; value: string; last?: bool
   );
 }
 
+/** A setting with a few numeric choices, shown as a row of pills. */
+function Choice({
+  label,
+  hint,
+  setting,
+  options,
+  format,
+  last,
+}: {
+  label: string;
+  hint: string;
+  setting: AutopilotSetting;
+  options: readonly number[];
+  format: (n: number) => string;
+  last?: boolean;
+}) {
+  const colors = useColors();
+  const value = useAutopilot(setting);
+  return (
+    <View
+      style={[styles.choice, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
+      lightColor="transparent"
+      darkColor="transparent">
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowHint, { color: colors.muted }]}>{hint}</Text>
+      <View style={styles.pills} lightColor="transparent" darkColor="transparent">
+        {options.map((n) => {
+          const on = n === value;
+          return (
+            <Pressable
+              key={n}
+              onPress={() => setAutopilot(setting, n)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={[styles.pill, { borderColor: on ? colors.tint : colors.border, backgroundColor: on ? colors.tint : 'transparent' }]}>
+              <Text style={[styles.pillText, { color: on ? '#fff' : colors.text }]}>{format(n)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  choice: { paddingVertical: 12 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  pill: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, minHeight: 32, justifyContent: 'center' },
+  pillText: { fontSize: 14, fontWeight: '600' },
   container: { padding: 16 },
   heading: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 16, marginBottom: 8 },
   card: { borderRadius: 10, paddingHorizontal: 14 },

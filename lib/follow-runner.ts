@@ -11,7 +11,8 @@ import * as TaskManager from 'expo-task-manager';
 import { AppState } from 'react-native';
 
 import { describeNew } from './follow-logic';
-import { checkFollows, listFollows } from './follows';
+import { checkFollows, listFollows, topUpAfterWatch } from './follows';
+import { onWatchRecorded } from './history';
 import { logInfo, logWarn } from './log';
 
 const TASK = 'vidstash-follow-check';
@@ -89,6 +90,9 @@ export function initFollowChecks() {
   if (started) return;
   started = true;
   syncBackgroundCheck();
+  onWatchRecorded((e) => {
+    topUpAfterWatch(e).catch(() => {});
+  });
   checkFollowsNow().catch(() => {});
   setInterval(() => {
     if (AppState.currentState === 'active') checkFollowsNow().catch(() => {});

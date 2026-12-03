@@ -151,3 +151,38 @@ export function setSubtitlesOn(on: boolean) {
     // Back to on next time.
   }
 }
+
+// Autopilot (lib/autopilot.ts). Numbers; 0 = off.
+const autopilotListeners = new Set<() => void>();
+export type AutopilotSetting = 'keepAhead' | 'cleanAfterDays' | 'storageLimitGB';
+const AUTOPILOT_DEFAULTS: Record<AutopilotSetting, number> = { keepAhead: 2, cleanAfterDays: 0, storageLimitGB: 0 };
+
+export function getAutopilot(name: AutopilotSetting): number {
+  try {
+    const v = Number(Storage.getItemSync(`settings.${name}`));
+    return Storage.getItemSync(`settings.${name}`) !== null && Number.isFinite(v) && v >= 0 ? v : AUTOPILOT_DEFAULTS[name];
+  } catch {
+    return AUTOPILOT_DEFAULTS[name];
+  }
+}
+
+export function setAutopilot(name: AutopilotSetting, value: number) {
+  try {
+    Storage.setItemSync(`settings.${name}`, String(value));
+  } catch {
+    // Stays as it was.
+  }
+  autopilotListeners.forEach((l) => l());
+}
+
+export function useAutopilot(name: AutopilotSetting) {
+  const [v, setV] = useState(() => getAutopilot(name));
+  useEffect(() => {
+    const l = () => setV(getAutopilot(name));
+    autopilotListeners.add(l);
+    return () => {
+      autopilotListeners.delete(l);
+    };
+  }, [name]);
+  return v;
+}
