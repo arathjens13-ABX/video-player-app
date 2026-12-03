@@ -19,6 +19,9 @@ Download videos to your phone and watch them offline. It runs on iPhone and Andr
 
 - **Streams (`.m3u8`)** download too: up to 1080p, AES-128 encrypted streams included, plus streams whose audio is separate (Dailymotion). Pieces download four at a time and are put together into a normal MP4 that plays and seeks offline. Keep the app open while a stream downloads (the screen stays on). If you leave or it gets closed, it picks up from the last finished piece.
 
+- **Backup and restore** (Settings → Backup): watch history, follows, posters, settings and the list of downloaded episodes as a JSON file, saved through the share sheet. Restore only adds; it can queue the missing episodes again. Watch history lives in its own table, so it survives deleting episodes.
+- **SideStore expiry reminders**: reads the expiry from the app's embedded provisioning profile; notifications 24 h and 3 h before, and a Library banner in the last two days.
+
 ### How the main animexin mirrors behave
 
 Tested from a cloud server with Chromium, not yet on a phone:

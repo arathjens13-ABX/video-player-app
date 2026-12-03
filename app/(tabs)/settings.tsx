@@ -7,7 +7,10 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch } from 'react-n
 
 import { Text, View } from '@/components/Themed';
 import { useColors } from '@/components/useColors';
+import { applyRestore, pickBackup, shareBackup } from '@/lib/backup';
 import { cleanUpFiles, temporaryFilesSize, videoFile } from '@/lib/downloads';
+import { currentExpiry } from '@/lib/expiry';
+import { timeLeft } from '@/lib/expiry-logic';
 import { formatBytes } from '@/lib/format';
 import { useEpisodes } from '@/lib/hooks';
 import { clearLog, getLogEntries } from '@/lib/log';
@@ -43,6 +46,46 @@ export default function SettingsScreen() {
     }
     return { count: n, used: total };
   }, [episodes]);
+
+  const [expiry] = useState(() => currentExpiry());
+  const expiresText = expiry.kind === 'expired' ? 'now' : expiry.kind === 'ok' || expiry.kind === 'soon' ? timeLeft(expiry.msLeft) : null;
+
+  async function backUp() {
+    try {
+      await shareBackup();
+    } catch (e) {
+      Alert.alert('Couldn’t make the backup', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function restore() {
+    let plan;
+    try {
+      plan = await pickBackup();
+    } catch (e) {
+      Alert.alert('Couldn’t read that file', e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (!plan) return;
+    const parts = [
+      `${plan.history.length} watched or started episode${plan.history.length === 1 ? '' : 's'}`,
+      `${plan.follows.length} followed show${plan.follows.length === 1 ? '' : 's'}`,
+      `${Object.keys(plan.settings).length} settings`,
+    ];
+    const missing = plan.missing.length;
+    Alert.alert(
+      'Restore this backup?',
+      `Adds ${parts.join(', ')}. Nothing here is deleted.` +
+        (missing ? `\n\n${missing} episode${missing === 1 ? ' that was' : 's that were'} downloaded before ${missing === 1 ? 'isn’t' : 'aren’t'} here.` : ''),
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Restore', onPress: () => applyRestore(plan, { redownload: false }) },
+        ...(missing
+          ? [{ text: `Restore and download ${missing}`, onPress: () => applyRestore(plan, { redownload: true }) }]
+          : []),
+      ]
+    );
+  }
 
   let free = -1;
   try {
@@ -119,6 +162,21 @@ export default function SettingsScreen() {
         The rotate button in the player switches between sideways and upright at any time.
       </Text>
 
+      <Text style={styles.heading}>Backup</Text>
+      <View style={styles.actions}>
+        <Pressable onPress={backUp} hitSlop={8}>
+          <Text style={[styles.action, { color: colors.tint }]}>Back up…</Text>
+        </Pressable>
+        <Pressable onPress={restore} hitSlop={8}>
+          <Text style={[styles.action, { color: colors.tint }]}>Restore…</Text>
+        </Pressable>
+      </View>
+      <Text style={[styles.hint, { color: colors.muted }]}>
+        Saves what you’ve watched, followed shows, posters, intro lengths and settings, plus the list of downloaded episodes, to a
+        file. Save it to Files or iCloud Drive (not “On My iPhone › VidStash”, which is deleted with the app). Videos aren’t in the
+        backup; after a reinstall, Restore can download them again.
+      </Text>
+
       <Text style={styles.heading}>Diagnostics</Text>
       <View style={[styles.card, { backgroundColor: colors.card }]}>
         <Row label="Log entries" value={String(logCount)} last />
@@ -166,7 +224,8 @@ export default function SettingsScreen() {
       <Text style={styles.heading}>About</Text>
       <View style={[styles.card, { backgroundColor: colors.card }]}>
         <Row label="Version" value={Constants.expoConfig?.version ?? '?'} />
-        <Row label="Build" value={BUILD.slice(0, 7)} last />
+        <Row label="Build" value={BUILD.slice(0, 7)} last={!expiresText} />
+        {expiresText ? <Row label="Refresh in SideStore" value={expiresText} last /> : null}
       </View>
     </ScrollView>
   );

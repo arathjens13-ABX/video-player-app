@@ -170,7 +170,10 @@ Now in Safari tap **Share → Send to VidStash**.
 ## Keeping it working
 
 - **Every 7 days** apps installed with a free Apple account expire. To keep VidStash working: connect **LocalDevVPN**, be on **Wi-Fi**, open **SideStore → My Apps** and tap the **days** button next to VidStash (and SideStore). Doing this every few days is easiest.
+- VidStash reminds you: a notification **a day before** and **3 hours before** it expires, and a yellow banner at the top of the Library in the last two days. Settings → Diagnostics → **Refresh in SideStore** shows how long is left.
 - If an app does expire, nothing is lost. Refresh it in SideStore and your downloads are still there.
+- **Back up now and then:** Settings → Backup → **Back up…** → **Save to Files** and pick **iCloud Drive** (or AirDrop it to your computer). The backup has what you've watched and where you stopped, followed shows, posters, intro lengths and settings. If you ever have to delete and reinstall VidStash, open Settings → Backup → **Restore…**, pick the file, and choose **Restore and download** to get the episodes back too. Restoring never deletes anything.
+- What you've watched is now remembered even after you delete an episode, so downloading it again brings it back already marked.
 - **Updating VidStash:** download the new `VidStash.ipa` from the Releases page and install it the same way (My Apps → +). Your library is kept.
 - Settings → **Clean up leftover files** frees space used by unfinished downloads.
 

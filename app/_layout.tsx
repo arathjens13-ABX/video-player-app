@@ -12,6 +12,7 @@ import { initBatch } from '@/lib/batch';
 import { installCrashLogging } from '@/lib/crash';
 import { initDownloads } from '@/lib/downloads';
 // Also defines the background check, which must exist when the bundle loads.
+import { scheduleExpiryReminders } from '@/lib/expiry';
 import { initFollowChecks } from '@/lib/follow-runner';
 import { logInfo } from '@/lib/log';
 import { BUILD } from '@/lib/report';
@@ -34,6 +35,7 @@ export default function RootLayout() {
     initDownloads();
     initBatch();
     initFollowChecks();
+    scheduleExpiryReminders().catch(() => {});
   }, []);
 
   // A "new episodes" notification opens the Library.

@@ -1,5 +1,6 @@
 import { renameShowCover } from './covers';
 import { batch, db, listEpisodes, updateEpisode } from './db';
+import { renameHistory } from './history';
 import { renamedShow, showKey, type Season } from './library';
 import { logInfo } from './log';
 
@@ -22,6 +23,7 @@ export function renameSeries(seasons: Pick<Season<unknown>, 'show' | 'season'>[]
         if (showKey(row.show) === key) db.runSync('UPDATE batch_items SET show = ? WHERE id = ?', r.to, row.id);
       }
       renameShowCover(r.from, r.to);
+      renameHistory(r.from, r.to);
     }
   });
   logInfo('library', `renamed ${renames.map((r) => `"${r.from}" → "${r.to}"`).join(', ')}`);

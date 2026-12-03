@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 
+import { ExpiryBanner } from '@/components/ExpiryBanner';
 import { playEpisode, showActions } from '@/components/libraryActions';
 import { Poster } from '@/components/Poster';
 import { Text, View } from '@/components/Themed';
@@ -51,6 +52,7 @@ export default function LibraryScreen() {
       keyboardDismissMode="on-drag"
       ListHeaderComponent={
         <View>
+          <ExpiryBanner />
           {resume.length > 0 && !query ? (
             <>
               <Text style={[styles.heading, styles.padded]}>Continue watching</Text>

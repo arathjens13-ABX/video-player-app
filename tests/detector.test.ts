@@ -76,7 +76,8 @@ const SERIES = `<!doctype html><html><head><title>Soul Land 2 - AnimeXin</title>
 let browser: Browser;
 
 before(async () => {
-  browser = await chromium.launch();
+  // PW_CHROMIUM: a preinstalled Chromium, when the one matching this Playwright version isn't downloaded.
+  browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 });
 
 after(async () => {

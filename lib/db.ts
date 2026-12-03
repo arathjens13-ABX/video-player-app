@@ -89,6 +89,21 @@ const MIGRATIONS: string[] = [
   // Downloads no longer stick to the last server switched to in the Browser: they try every server, best first.
   `UPDATE follows SET server = NULL;
    UPDATE batch_items SET server = NULL WHERE status != 'finding';`,
+  // Watch history that outlives the videos (lib/history.ts); filled from the Library on first launch.
+  `CREATE TABLE watch_history (
+    key TEXT PRIMARY KEY,
+    showKey TEXT NOT NULL,
+    show TEXT NOT NULL,
+    title TEXT NOT NULL,
+    number REAL,
+    pageUrl TEXT,
+    watched INTEGER NOT NULL DEFAULT 0,
+    positionSec REAL NOT NULL DEFAULT 0,
+    lastPlayedAt INTEGER,
+    updatedAt INTEGER NOT NULL
+  );
+  CREATE INDEX watch_history_page ON watch_history (pageUrl);
+  CREATE INDEX watch_history_show ON watch_history (showKey);`,
 ];
 
 export const db = SQLite.openDatabaseSync('vidstash.db');
@@ -175,12 +190,20 @@ export function insertEpisode(
 
 type Patch = Partial<Omit<Episode, 'id'>>;
 
+let onWatchChange: ((id: number) => void) | null = null;
+
+/** Called with an episode's id after its watched state, position or name changes (lib/history.ts keeps the history). */
+export function setWatchChangeHandler(handler: (id: number) => void) {
+  onWatchChange = handler;
+}
+
 export function updateEpisode(id: number, patch: Patch, { silent = false } = {}) {
   const keys = Object.keys(patch) as (keyof Patch)[];
   if (keys.length === 0) return;
   const sets = keys.map((k) => `${k} = ?`).join(', ');
   const values = keys.map((k) => patch[k] ?? null);
   db.runSync(`UPDATE episodes SET ${sets} WHERE id = ?`, ...values, id);
+  if (keys.some((k) => k === 'watched' || k === 'positionSec' || k === 'lastPlayedAt')) onWatchChange?.(id);
   if (!silent) notify();
 }
 

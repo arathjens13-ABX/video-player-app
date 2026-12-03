@@ -13,6 +13,7 @@ import {
 } from './db';
 import { fetchBytes, fetchText, FilePartStore, FileSink, partsDir, partsRoot } from './fs-io';
 import { formatBytes } from './format';
+import { applyHistory } from './history';
 import { requestHeaders } from './http';
 import { assemble, downloadParts, loadSubtitles, partsSize, planFingerprint, planStream, type StreamPlan } from './hls-download';
 import { logError, logInfo, logWarn, shortUrl } from './log';
@@ -71,6 +72,8 @@ export function enqueue(d: NewDownload) {
     kind: d.kind,
     maxHeight: d.kind === 'hls' ? (d.maxHeight ?? getStreamQuality()) : null,
   });
+  // Watched before (then deleted, or before a reinstall): it comes back marked, at the same place.
+  applyHistory(id);
   logInfo('queue', `#${id} added ${d.kind} ${shortUrl(d.url)} referer=${d.referer ? shortUrl(d.referer, 60) : 'none'}`);
   pump();
   return id;
